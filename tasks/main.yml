@@ -33,6 +33,8 @@
   command:
     cmd: stow .
     chdir: "{{ item.dest }}"
+  environment:
+    PATH: "/opt/homebrew/bin/:/usr/local/bin/:{{ ansible_env.PATH }}"
   become: "{{ item.become | default(omit) }}"
   become_user: "{{ item.become_user | default(omit) }}"
   loop: "{{ git_repos }}"
