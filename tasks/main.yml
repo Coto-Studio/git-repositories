@@ -2,7 +2,7 @@
 # tasks file for git-repositories
 - name: Install GitHub deploy key
   copy:
-    content: "{{ github_deploy_key }}"
+    content: "{{ github_deploy_key }}\n"
     dest: ~/.ssh/github
     mode: "0600"
   no_log: true
