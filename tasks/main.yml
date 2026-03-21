@@ -1,5 +1,13 @@
 ---
 # tasks file for git-repositories
+- name: Install GitHub deploy key
+  copy:
+    content: "{{ github_deploy_key }}"
+    dest: ~/.ssh/github
+    mode: "0600"
+  no_log: true
+  when: github_deploy_key is defined
+
 - name: Make sure known_hosts is up to date
   lineinfile:
     path: ~/.ssh/known_hosts
@@ -20,3 +28,14 @@
   loop: "{{ git_repos }}"
   loop_control:
     label: "{{ item.dest }}"
+
+- name: Apply stow
+  command:
+    cmd: stow .
+    chdir: "{{ item.dest }}"
+  become: "{{ item.become | default(omit) }}"
+  become_user: "{{ item.become_user | default(omit) }}"
+  loop: "{{ git_repos }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  when: item.stow | default(false)
