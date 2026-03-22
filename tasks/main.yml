@@ -28,16 +28,17 @@
   loop: "{{ git_repos }}"
   loop_control:
     label: "{{ item.dest }}"
+  register: git_results
 
 - name: Apply stow
   command:
     cmd: stow .
-    chdir: "{{ item.dest }}"
+    chdir: "{{ item.item.dest }}"
   environment:
     PATH: "/opt/homebrew/bin/:/usr/local/bin/:{{ ansible_env.PATH }}"
-  become: "{{ item.become | default(omit) }}"
-  become_user: "{{ item.become_user | default(omit) }}"
-  loop: "{{ git_repos }}"
+  become: "{{ item.item.become | default(omit) }}"
+  become_user: "{{ item.item.become_user | default(omit) }}"
+  loop: "{{ git_results.results }}"
   loop_control:
-    label: "{{ item.dest }}"
-  when: item.stow | default(false)
+    label: "{{ item.item.dest }}"
+  when: item.item.stow | default(false) and item.changed
