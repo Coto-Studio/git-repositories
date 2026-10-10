@@ -16,6 +16,22 @@
     mode: "0600"
   loop: "{{known_hosts}}"
 
+- name: Stash local changes
+  shell: |
+    cd "{{ item.dest | regex_replace('^~/', '$HOME/') }}" 2>/dev/null || exit 0
+    [ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = "true" ] || exit 0
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+      git stash push -m "ansible autostash $(date '+%Y-%m-%d %H:%M:%S')" && echo STASHED
+    fi
+  become: "{{ item.become | default(omit) }}"
+  become_user: "{{ item.become_user | default(omit) }}"
+  loop: "{{ git_repos }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  register: git_stash
+  changed_when: "'STASHED' in git_stash.stdout"
+  when: item.stash | default(false)
+
 - name: Update Git Repositories
   git:
     repo: "{{ item.repo }}"
