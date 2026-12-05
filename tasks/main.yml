@@ -43,21 +43,7 @@
   loop: "{{ git_repos }}"
   loop_control:
     label: "{{ item.dest }}"
-  register: git_results
   when: item.bundle is not defined
-
-- name: Apply stow
-  command:
-    cmd: stow .
-    chdir: "{{ item.item.dest }}"
-  environment:
-    PATH: "/opt/homebrew/bin/:/usr/local/bin/:{{ ansible_env.PATH }}"
-  become: "{{ item.item.become | default(omit) }}"
-  become_user: "{{ item.item.become_user | default(omit) }}"
-  loop: "{{ git_results.results }}"
-  loop_control:
-    label: "{{ item.item.dest }}"
-  when: item.item.stow | default(false) and item.changed
 
 # Repos with `bundle` set are updated from a controller-built git bundle
 # instead of the remote, so the host needs no GitHub credential.
@@ -68,3 +54,21 @@
     loop_var: repo
     label: "{{ repo.dest }}"
   when: repo.bundle is defined
+
+# Runs on every play, not only when a checkout changed: a restow that failed
+# (a real file in the way, for example) would otherwise never be retried once
+# the checkout is up to date. stow -v prints LINK lines only when it links.
+- name: Apply stow
+  command:
+    cmd: stow -v .
+    chdir: "{{ item.dest }}"
+  environment:
+    PATH: "/opt/homebrew/bin/:/usr/local/bin/:{{ ansible_env.PATH }}"
+  become: "{{ item.become | default(omit) }}"
+  become_user: "{{ item.become_user | default(omit) }}"
+  loop: "{{ git_repos }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  register: git_stow
+  changed_when: "'LINK:' in git_stow.stderr"
+  when: item.stow | default(false)

@@ -18,7 +18,7 @@ Each `git_repos` item takes:
 | `key_file` | SSH key for the `git` module. Ignored with `bundle` |
 | `bare` | Clone bare. Ignored with `bundle` |
 | `stash` | Stash uncommitted changes to tracked files before updating |
-| `stow` | Run `stow .` in `dest` when the checkout changed |
+| `stow` | Run `stow .` in `dest` on every run, so a restow that failed is retried |
 | `become`, `become_user` | Run this item's tasks as another user |
 
 ### Bundle updates

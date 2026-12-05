@@ -80,16 +80,6 @@
       check_mode: false
       changed_when: "'CHANGED' in git_bundle_update.stdout"
 
-    - name: "Apply stow ({{ repo.dest }})"
-      become: "{{ repo.become | default(omit) }}"
-      become_user: "{{ repo.become_user | default(omit) }}"
-      command:
-        cmd: stow .
-        chdir: "{{ repo.dest }}"
-      environment:
-        PATH: "/opt/homebrew/bin/:/usr/local/bin/:{{ ansible_env.PATH }}"
-      when: repo.stow | default(false) and git_bundle_update.changed
-
   always:
     - name: "Remove temporary bundle directory ({{ repo.dest }})"
       become: "{{ repo.become | default(omit) }}"
