@@ -1,12 +1,11 @@
 ---
 # tasks file for git-repositories
-- name: Install GitHub deploy key
-  copy:
-    content: "{{ github_deploy_key }}\n"
-    dest: ~/.ssh/github
-    mode: "0600"
-  no_log: true
-  when: github_deploy_key is defined
+# Hosts no longer hold a GitHub credential. This deletes the account key that
+# earlier versions of this role installed, even when git_repos is empty.
+- name: Remove legacy GitHub key
+  file:
+    path: ~/.ssh/github
+    state: absent
 
 - name: Make sure known_hosts is up to date
   lineinfile:
@@ -45,6 +44,7 @@
   loop_control:
     label: "{{ item.dest }}"
   register: git_results
+  when: item.bundle is not defined
 
 - name: Apply stow
   command:
@@ -58,3 +58,13 @@
   loop_control:
     label: "{{ item.item.dest }}"
   when: item.item.stow | default(false) and item.changed
+
+# Repos with `bundle` set are updated from a controller-built git bundle
+# instead of the remote, so the host needs no GitHub credential.
+- name: Update repositories from bundles
+  include_tasks: update-from-bundle.yml
+  loop: "{{ git_repos }}"
+  loop_control:
+    loop_var: repo
+    label: "{{ repo.dest }}"
+  when: repo.bundle is defined

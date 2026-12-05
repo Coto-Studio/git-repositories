@@ -1,0 +1,91 @@
+---
+# Updates one repo from a git bundle the controller pushes over the existing
+# SSH connection, so the host needs no GitHub credential. Included once per
+# git_repos item that sets `bundle`; the item is `repo`.
+#
+# The temp directory, copy and cleanup run under --check too, so a dry run
+# reports whether the checkout would move. The checkout is only written
+# outside check mode.
+- name: "Update {{ repo.dest }} from bundle"
+  become: "{{ repo.become | default(omit) }}"
+  become_user: "{{ repo.become_user | default(omit) }}"
+  block:
+    - name: "Create temporary directory for the bundle ({{ repo.dest }})"
+      tempfile:
+        state: directory
+        suffix: .git-bundle
+      register: git_bundle_tmp
+      check_mode: false
+      changed_when: false
+
+    - name: "Copy bundle to host ({{ repo.dest }})"
+      copy:
+        src: "{{ repo.bundle }}"
+        dest: "{{ git_bundle_tmp.path }}/repo.bundle"
+        mode: "0600"
+      check_mode: false
+      changed_when: false
+
+    # A checkout that is on another branch, or has diverged from the bundle,
+    # fails here. It is never forced.
+    - name: "Clone or fast-forward from bundle ({{ repo.dest }})"
+      shell: |
+        set -eu
+        bundle="{{ git_bundle_tmp.path }}/repo.bundle"
+        dest="{{ repo.dest | regex_replace('^~/', '$HOME/') }}"
+        branch="{{ repo.version | default('main') }}"
+
+        if [ ! -e "$dest/.git" ]; then
+          if [ "$CHECK_MODE" = "True" ]; then echo CHANGED; exit 0; fi
+          git clone --quiet --branch "$branch" "$bundle" "$dest"
+          git -C "$dest" remote set-url origin "{{ repo.repo }}"
+          echo CHANGED
+          exit 0
+        fi
+
+        cd "$dest"
+        git bundle verify "$bundle" >/dev/null 2>&1 || {
+          echo "bundle failed verification against $dest" >&2
+          exit 1
+        }
+        new=$(git bundle list-heads "$bundle" "refs/heads/$branch" | cut -d' ' -f1)
+        [ -n "$new" ] || { echo "bundle has no refs/heads/$branch" >&2; exit 1; }
+
+        current=$(git symbolic-ref --short -q HEAD || echo detached)
+        if [ "$current" != "$branch" ]; then
+          echo "$dest is on '$current', not '$branch'; refusing to update" >&2
+          exit 1
+        fi
+
+        # Nothing to do when HEAD already contains the bundle's commit.
+        if git cat-file -e "$new^{commit}" 2>/dev/null &&
+          git merge-base --is-ancestor "$new" HEAD; then
+          exit 0
+        fi
+        if [ "$CHECK_MODE" = "True" ]; then echo CHANGED; exit 0; fi
+
+        git fetch --quiet "$bundle" "+refs/heads/$branch:refs/remotes/origin/$branch"
+        git merge --ff-only "origin/$branch"
+        echo CHANGED
+      environment:
+        CHECK_MODE: "{{ ansible_check_mode }}"
+      register: git_bundle_update
+      check_mode: false
+      changed_when: "'CHANGED' in git_bundle_update.stdout"
+
+    - name: "Apply stow ({{ repo.dest }})"
+      command:
+        cmd: stow .
+        chdir: "{{ repo.dest }}"
+      environment:
+        PATH: "/opt/homebrew/bin/:/usr/local/bin/:{{ ansible_env.PATH }}"
+      when: repo.stow | default(false) and git_bundle_update.changed
+
+  always:
+    - name: "Remove temporary bundle directory ({{ repo.dest }})"
+      file:
+        path: "{{ git_bundle_tmp.path }}"
+        state: absent
+      check_mode: false
+      changed_when: false
+      when: git_bundle_tmp.path is defined

@@ -2,25 +2,47 @@
 
 A role for installing and update git repositories.
 
-## Requirements
-
-Any pre-requisites that may not be covered by Ansible itself or the role should be mentioned here. For instance, if the role uses the EC2 module, it may be a good idea to mention in this section that the boto package is required.
-
 ## Role Variables
 
-A description of the settable variables for this role should go here, including any variables that are in defaults/main.yml, vars/main.yml, and any variables that can/should be set via parameters to the role. Any variables that are read from other roles and/or the global scope (ie. hostvars, group vars, etc.) should be mentioned here as well.
+- `known_hosts`: lines to ensure in `~/.ssh/known_hosts`. Default `[]`.
+- `git_repos`: repositories to clone and keep updated. Default `[]`.
 
-## Dependencies
+Each `git_repos` item takes:
 
-A list of other roles hosted on Galaxy should go here, plus any details in regards to parameters that may need to be set for other roles, or variables that are used from other roles.
+| Key | Purpose |
+|---|---|
+| `repo` | Remote URL. With `bundle`, it is only set as `origin` on the first clone |
+| `dest` | Checkout path on the host |
+| `bundle` | Path on the controller to a git bundle. The role copies it to the host and clones or fast-forwards from it, so the host needs no credential for the remote |
+| `version` | Branch the bundle carries. Default `main`. Bundle items only |
+| `key_file` | SSH key for the `git` module. Ignored with `bundle` |
+| `bare` | Clone bare. Ignored with `bundle` |
+| `stash` | Stash uncommitted changes to tracked files before updating |
+| `stow` | Run `stow .` in `dest` when the checkout changed |
+| `become`, `become_user` | Run this item's tasks as another user |
+
+### Bundle updates
+
+The playbook is responsible for building the bundle on the controller before this role runs. For example:
+
+    git -C cache.git fetch git@github.com:owner/repo.git +refs/heads/main:refs/heads/main
+    git -C cache.git bundle create repo.bundle main
+
+A bundle item only ever fast-forwards. The task fails for that host if the checkout is on another branch or has diverged from the bundle. Under `--check`, the bundle is still copied to a temporary directory so the run reports whether the checkout would move.
+
+The role also deletes `~/.ssh/github`, the account key that earlier versions installed.
 
 ## Example Playbook
 
-Including an example of how to use your role (for instance, with variables passed in as parameters) is always nice for users too:
-
     - hosts: servers
       roles:
-         - { role: username.rolename, x: 42 }
+        - role: git-repositories
+          git_repos:
+            - name: dotfiles
+              repo: git@github.com:owner/dotfiles.git
+              dest: ~/dotfiles
+              bundle: /path/on/controller/dotfiles.bundle
+              stow: true
 
 ## License
 
