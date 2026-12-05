@@ -3,14 +3,17 @@
 # SSH connection, so the host needs no GitHub credential. Included once per
 # git_repos item that sets `bundle`; the item is `repo`.
 #
+# become is set on each task, not the block:  only works at task level,
+# and on a block it reaches the shell as a literal placeholder user.
+#
 # The temp directory, copy and cleanup run under --check too, so a dry run
 # reports whether the checkout would move. The checkout is only written
 # outside check mode.
 - name: "Update {{ repo.dest }} from bundle"
-  become: "{{ repo.become | default(omit) }}"
-  become_user: "{{ repo.become_user | default(omit) }}"
   block:
     - name: "Create temporary directory for the bundle ({{ repo.dest }})"
+      become: "{{ repo.become | default(omit) }}"
+      become_user: "{{ repo.become_user | default(omit) }}"
       tempfile:
         state: directory
         suffix: .git-bundle
@@ -19,6 +22,8 @@
       changed_when: false
 
     - name: "Copy bundle to host ({{ repo.dest }})"
+      become: "{{ repo.become | default(omit) }}"
+      become_user: "{{ repo.become_user | default(omit) }}"
       copy:
         src: "{{ repo.bundle }}"
         dest: "{{ git_bundle_tmp.path }}/repo.bundle"
@@ -29,6 +34,8 @@
     # A checkout that is on another branch, or has diverged from the bundle,
     # fails here. It is never forced.
     - name: "Clone or fast-forward from bundle ({{ repo.dest }})"
+      become: "{{ repo.become | default(omit) }}"
+      become_user: "{{ repo.become_user | default(omit) }}"
       shell: |
         set -eu
         bundle="{{ git_bundle_tmp.path }}/repo.bundle"
@@ -74,6 +81,8 @@
       changed_when: "'CHANGED' in git_bundle_update.stdout"
 
     - name: "Apply stow ({{ repo.dest }})"
+      become: "{{ repo.become | default(omit) }}"
+      become_user: "{{ repo.become_user | default(omit) }}"
       command:
         cmd: stow .
         chdir: "{{ repo.dest }}"
@@ -83,6 +92,8 @@
 
   always:
     - name: "Remove temporary bundle directory ({{ repo.dest }})"
+      become: "{{ repo.become | default(omit) }}"
+      become_user: "{{ repo.become_user | default(omit) }}"
       file:
         path: "{{ git_bundle_tmp.path }}"
         state: absent
