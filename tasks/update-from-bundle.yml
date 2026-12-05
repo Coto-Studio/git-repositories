@@ -57,7 +57,7 @@
           exit 1
         fi
 
-        # Nothing to do when HEAD already contains the bundle's commit.
+        # Nothing to do when HEAD already contains the commit in the bundle.
         if git cat-file -e "$new^{commit}" 2>/dev/null &&
           git merge-base --is-ancestor "$new" HEAD; then
           exit 0
