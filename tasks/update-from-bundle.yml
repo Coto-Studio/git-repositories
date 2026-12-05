@@ -3,7 +3,7 @@
 # SSH connection, so the host needs no GitHub credential. Included once per
 # git_repos item that sets `bundle`; the item is `repo`.
 #
-# become is set on each task, not the block:  only works at task level,
+# become is set on each task, not the block: omit only works at task level,
 # and on a block it reaches the shell as a literal placeholder user.
 #
 # The temp directory, copy and cleanup run under --check too, so a dry run
